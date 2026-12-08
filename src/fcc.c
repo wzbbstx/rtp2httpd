@@ -302,6 +302,7 @@ void fcc_session_cleanup(fcc_session_t *fcc, service_t *service, int epoll_fd) {
   }
   fcc->pending_list_head = NULL;
   fcc->pending_list_tail = NULL;
+  fcc->pending_list_bytes = 0;
 
   /* Close media socket */
   if (fcc->media_sock >= 0) {
@@ -747,6 +748,27 @@ int fcc_handle_mcast_transition(stream_context_t *ctx, buffer_ref_t *buf_ref) {
     fcc->pending_list_head = buf_ref;
   }
   fcc->pending_list_tail = buf_ref;
+  fcc->pending_list_bytes += buf_ref->data_size;
+
+  /* Cap the pending chain: drop the OLDEST buffers when over the limit.
+   * Keeping the newest data minimizes playback latency, and bounding the
+   * chain prevents a multi-megabyte one-shot flush into the TCP send queue
+   * when the FCC switch completes. */
+  if (unlikely(fcc->pending_list_bytes > FCC_PENDING_MAX_BYTES)) {
+    uint64_t dropped_bytes = 0;
+    while (fcc->pending_list_bytes > FCC_PENDING_MAX_BYTES && fcc->pending_list_head) {
+      buffer_ref_t *old = fcc->pending_list_head;
+      fcc->pending_list_head = old->send_next;
+      if (!fcc->pending_list_head) {
+        fcc->pending_list_tail = NULL;
+      }
+      dropped_bytes += (uint64_t)old->data_size;
+      fcc->pending_list_bytes -= old->data_size;
+      buffer_ref_put(old);
+    }
+    logger(LOG_DEBUG, "FCC: Pending chain capped, dropped %" PRIu64 " bytes (limit=%u)", dropped_bytes,
+           (unsigned)FCC_PENDING_MAX_BYTES);
+  }
 
   return 0;
 }
@@ -776,6 +798,7 @@ int fcc_handle_mcast_active(stream_context_t *ctx, buffer_ref_t *buf_ref) {
     /* All buffers flushed successfully */
     fcc->pending_list_head = NULL;
     fcc->pending_list_tail = NULL;
+    fcc->pending_list_bytes = 0;
 
     logger(LOG_DEBUG, "FCC: Flushed pending buffer chain, total_flushed_bytes=%" PRIu64, flushed_bytes);
   }
