@@ -24,8 +24,9 @@ typedef enum {
                                        FCC_STATE_UNICAST_PENDING) */
 #define FCC_TIMEOUT_UNICAST_SEC 1.0 /* Timeout for unicast media packets (FCC_STATE_UNICAST_ACTIVE) */
 #define FCC_TIMEOUT_SYNC_WAIT_SEC                                                                                      \
-  3.0  /* Max wait time for server sync notification before joining multicast                                          \
+  1.5  /* Max wait time for server sync notification before joining multicast                                          \
         */
+#define FCC_PENDING_MAX_BYTES (2 * 1024 * 1024) /* Cap for multicast pending buffer chain (bytes) */
 
 /* FCC State Machine - Based on Fast Channel Change Protocol */
 typedef enum {
@@ -71,6 +72,7 @@ typedef struct {
   /* Multicast pending buffer chain for a smooth transition */
   buffer_ref_t *pending_list_head;
   buffer_ref_t *pending_list_tail;
+  size_t pending_list_bytes; /* Total bytes currently held in pending chain */
   uint16_t mcast_pbuf_last_seqn;
 } fcc_session_t;
 
