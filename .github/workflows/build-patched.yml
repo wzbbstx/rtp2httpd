@@ -1,4 +1,4 @@
-name: Build patched rtp2httpd (aarch64)
+name: Build patched rtp2httpd (aarch64) v2+
 
 on:
   workflow_dispatch:
@@ -10,16 +10,19 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Apply FCC sync timeout patch
+      - name: Verify v2+ patches present
         run: |
-          sed -i 's/^  15\.0 \/\* Max wait time for server sync notification/  3.0  \/* Max wait time for server sync notification/' src/fcc.h
-          echo "--- patched line ---"
+          echo "--- sync timeout (expect 1.5) ---"
           grep -A2 'FCC_TIMEOUT_SYNC_WAIT_SEC' src/fcc.h
-          grep -q '3.0  /\* Max wait time' src/fcc.h || { echo "PATCH FAILED"; exit 1; }
+          grep -q '1.5  /\* Max wait time' src/fcc.h || { echo "SYNC TIMEOUT PATCH MISSING"; exit 1; }
+          echo "--- pending cap ---"
+          grep -n 'FCC_PENDING_MAX_BYTES\|pending_list_bytes' src/fcc.h src/fcc.c
+          grep -q 'FCC_PENDING_MAX_BYTES' src/fcc.h || { echo "PENDING CAP MISSING"; exit 1; }
+          grep -q 'pending_list_bytes' src/fcc.c || { echo "PENDING LOGIC MISSING"; exit 1; }
 
       - name: Build aarch64 static binary
         env:
-          RELEASE_VERSION: patched
+          RELEASE_VERSION: patched-v2
         run: TOOLCHAIN_PREFIX=aarch64-unknown-linux-musl ./scripts/build-static.sh
 
       - name: Verify binary
@@ -30,6 +33,6 @@ jobs:
       - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
-          name: rtp2httpd-aarch64-patched
+          name: rtp2httpd-aarch64-patched-v2
           path: build-aarch64-unknown-linux-musl-static/dist/usr/bin/rtp2httpd
           retention-days: 30
