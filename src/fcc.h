@@ -24,7 +24,7 @@ typedef enum {
                                        FCC_STATE_UNICAST_PENDING) */
 #define FCC_TIMEOUT_UNICAST_SEC 1.0 /* Timeout for unicast media packets (FCC_STATE_UNICAST_ACTIVE) */
 #define FCC_TIMEOUT_SYNC_WAIT_SEC                                                                                      \
-  15.0 /* Max wait time for server sync notification before joining multicast                                          \
+  3.0  /* Max wait time for server sync notification before joining multicast                                          \
         */
 
 /* FCC State Machine - Based on Fast Channel Change Protocol */
